@@ -77,3 +77,24 @@ def save_meme(
     except Exception as e:
         log.error(f"DB 저장 실패: {e}")
         return False
+
+
+def refresh_by_url(url: str, title: str, source: str, image_url: str) -> bool:
+    """같은 URL이 이미 있으면 제목·썸네일을 갱신하고 True. 없으면 False."""
+    try:
+        db = get_client()
+        rows = db.table("memes").select("id").eq("url", url).eq("source", source).execute().data
+        if not rows:
+            return False
+        for i, row in enumerate(rows):
+            data = {"title": title}
+            if image_url:
+                data["image_url"] = image_url
+            if i == 0:
+                data["content_hash"] = make_hash(title, source)
+            db.table("memes").update(data).eq("id", row["id"]).execute()
+        log.info(f"갱신 {len(rows)}건: {title}")
+        return True
+    except Exception as e:
+        log.error(f"DB 갱신 실패: {e}")
+        return True  # 확인 실패 시 중복 저장 방지

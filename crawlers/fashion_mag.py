@@ -9,7 +9,7 @@ import random
 import logging
 import requests
 from bs4 import BeautifulSoup
-from utils.db import save_meme
+from utils.db import save_meme, refresh_by_url
 from utils.category import classify_category
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [fashion_mag] %(message)s")
@@ -85,8 +85,13 @@ def fetch_magazine(mag: dict) -> list[dict]:
 
             for sel in mag["selectors"]:
                 for el in soup.select(sel):
-                    title = el.text.strip()
                     href  = el.get("href", "")
+                    if mag["source"] == "gqkorea":
+                        # 제목 태그만 사용(분류·날짜·기자명 제외). 제목 태그 없는 메뉴 링크는 제외
+                        tit = el.select_one(".s_tit")
+                        title = tit.get_text(" ", strip=True) if tit else ""
+                    else:
+                        title = el.text.strip()
                     if not title or not href or href in seen:
                         continue
                     if len(title) < 5:
@@ -98,10 +103,16 @@ def fetch_magazine(mag: dict) -> list[dict]:
                     if not href.startswith("http"):
                         href = mag["base"] + href
 
-                    img_el = el.find_previous("img") or el.find_next("img")
+                    # 링크 안의 이미지를 우선 사용 — 앞쪽 이미지를 집으면 이전 기사 썸네일이 붙음
+                    img_el = el.find("img")
+                    if img_el is None and mag["source"] != "gqkorea":
+                        img_el = el.find_previous("img") or el.find_next("img")
                     image_url = ""
                     if img_el:
-                        image_url = img_el.get("src") or img_el.get("data-src") or ""
+                        # 지연 로딩: src는 빈 자리표시자(data:), 실제 주소는 data-src
+                        image_url = img_el.get("data-src") or img_el.get("src") or ""
+                        if image_url.startswith("data:"):
+                            image_url = ""
                         if image_url.startswith("//"):
                             image_url = "https:" + image_url
 
@@ -124,6 +135,11 @@ def run():
         log.info(f"  → {len(items)}건")
 
         for item in items:
+            # 기존에 잘못 저장된 GQ 제목·썸네일 갱신 (갱신했으면 새로 저장하지 않음)
+            if mag["source"] == "gqkorea" and refresh_by_url(
+                    item["url"], item["title"], mag["source"], item["image_url"]):
+                continue
+
             category = classify_category(item["title"])
             if category == "general":
                 category = "fashion"
