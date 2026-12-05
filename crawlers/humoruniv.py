@@ -32,7 +32,7 @@ def fetch_list() -> list[dict]:
     try:
         resp = requests.get(LIST_URL, headers=HEADERS, timeout=15)
         resp.raise_for_status()
-        resp.encoding = "euc-kr"  # 웃긴대학은 EUC-KR 인코딩 사이트 — 미지정 시 한글 깨짐(mojibake)
+        resp.encoding = "utf-8"  # 2026-12 확인: 사이트가 UTF-8
         soup = BeautifulSoup(resp.text, "html.parser")
 
         posts = []
