@@ -111,6 +111,8 @@ def fetch_board(url: str, name: str) -> list[dict]:
             cmt_el        = a.select_one(".cmt2") or a.select_one(".cmt")
             comment_count = int(cmt_el.get_text(strip=True)) if cmt_el and cmt_el.get_text(strip=True).isdigit() else 0
             section_el    = a.select_one(".minitext2") or a.select_one(".minitext")
+            # 본문 미리보기(.search_content 안의 .minitext2): 저장 제목에는 넣지 않고 밈 필터 판정에만 사용
+            preview_el    = a.select_one(".search_content .minitext2")
 
             if view_count > 0 and view_count < MIN_VIEWS:
                 continue
@@ -122,6 +124,7 @@ def fetch_board(url: str, name: str) -> list[dict]:
                 "like_count":    like_count,
                 "comment_count": comment_count,
                 "section":       section_el.get_text(strip=True) if section_el else "",
+                "preview":       preview_el.get_text(" ", strip=True) if preview_el else "",
                 "image_url":     _thumb(a),
             })
 
@@ -168,6 +171,8 @@ def run():
                 category=category,
                 extra={"board": board["name"], "section": post["section"]},
                 dedupe_by_url=True,
+                # 예전에는 미리보기까지 제목에 섞여 필터를 통과했음 → 같은 기준 유지(제목+미리보기로 판정)
+                filter_text=f"{post['title']} {post['preview']}".strip(),
             )
             if saved:
                 total_new += 1
