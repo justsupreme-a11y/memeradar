@@ -38,12 +38,13 @@ def save_meme(
     extra: dict = {},
     skip_filter: bool = False,  # 큐레이션 소스는 필터 스킵
     dedupe_by_url: bool = False,  # 소스+URL이 같으면 제목이 달라도 중복으로 간주 (게시글 URL이 고유한 소스 전용)
+    filter_text: str | None = None,  # 밈 필터 판정에 쓸 텍스트(예: 제목+미리보기). 없으면 제목만 사용
 ) -> bool:
     # 밈 필터 적용
     if not skip_filter:
         try:
             from utils.meme_filter import is_meme_worthy
-            if not is_meme_worthy(title, source):
+            if not is_meme_worthy(filter_text or title, source):
                 return False
         except Exception as e:
             log.debug(f"필터 오류 (무시): {e}")
@@ -108,7 +109,10 @@ def refresh_by_url(url: str, title: str, source: str, image_url: str) -> bool:
             if image_url and row.get("image_url") != image_url:
                 data["image_url"] = image_url
             if i == 0 and row.get("content_hash") != new_hash:
-                data["content_hash"] = new_hash
+                # 같은 제목의 다른 행이 이미 그 해시를 갖고 있으면(과거 중복 행) 유니크 제약 충돌 → 해시는 건드리지 않음
+                clash = db.table("memes").select("id").eq("content_hash", new_hash).limit(1).execute().data
+                if not clash:
+                    data["content_hash"] = new_hash
             if data:
                 db.table("memes").update(data).eq("id", row["id"]).execute()
                 changed += 1
