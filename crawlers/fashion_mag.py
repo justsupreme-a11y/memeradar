@@ -42,6 +42,7 @@ MAGAZINES = [
         "source":   "gqkorea",
         "urls":     ["https://www.gqkorea.co.kr/style/", "https://www.gqkorea.co.kr/culture/"],
         "selectors":[".entry-title a", "h2 a", "h3 a", ".post-title a", "article a"],
+        "title_sel":".s_tit",
         "base":     "https://www.gqkorea.co.kr",
         "platform": "domestic",
     },
@@ -49,7 +50,9 @@ MAGAZINES = [
         "name":     "코스모폴리탄",
         "source":   "cosmopolitan",
         "urls":     ["https://www.cosmopolitan.co.kr/fashion/", "https://www.cosmopolitan.co.kr/beauty/"],
-        "selectors":[".article-title a", "h2 a", "h3 a", ".tit a", "a.title"],
+        # 2026-12 확인: 기사 카드는 .atcbox > a[href^="/article/"] > .txtbox > p.tit (기존 선택자는 전부 0건)
+        "selectors":[".atcbox a[href*='/article/']"],
+        "title_sel":".tit",
         "base":     "https://www.cosmopolitan.co.kr",
         "platform": "domestic",
     },
@@ -57,7 +60,9 @@ MAGAZINES = [
         "name":     "보그 코리아",
         "source":   "vogue",
         "urls":     ["https://www.vogue.co.kr/fashion/", "https://www.vogue.co.kr/beauty/"],
-        "selectors":[".entry-title a", "h2 a", "h3 a", ".post-title a"],
+        # 2026-12 확인: 기사 링크는 a[href^="/YYYY/MM/DD/"] 안에 h3가 들어 있음(h3 a 선택자는 0건)
+        "selectors":["a[href^='/20']"],
+        "title_sel":"h3",
         "base":     "https://www.vogue.co.kr",
         "platform": "domestic",
     },
@@ -65,7 +70,9 @@ MAGAZINES = [
         "name":     "엘르 코리아",
         "source":   "elle",
         "urls":     ["https://www.elle.co.kr/fashion/", "https://www.elle.co.kr/beauty/"],
-        "selectors":[".article-title a", "h2 a", "h3 a", ".tit a"],
+        # 2026-12 확인: 코스모폴리탄과 동일한 CMS 구조(.atcbox / p.tit)
+        "selectors":[".atcbox a[href*='/article/']"],
+        "title_sel":".tit",
         "base":     "https://www.elle.co.kr",
         "platform": "domestic",
     },
@@ -86,9 +93,9 @@ def fetch_magazine(mag: dict) -> list[dict]:
             for sel in mag["selectors"]:
                 for el in soup.select(sel):
                     href  = el.get("href", "")
-                    if mag["source"] == "gqkorea":
+                    if mag.get("title_sel"):
                         # 제목 태그만 사용(분류·날짜·기자명 제외). 제목 태그 없는 메뉴 링크는 제외
-                        tit = el.select_one(".s_tit")
+                        tit = el.select_one(mag["title_sel"])
                         title = tit.get_text(" ", strip=True) if tit else ""
                     else:
                         title = el.text.strip()
@@ -105,7 +112,7 @@ def fetch_magazine(mag: dict) -> list[dict]:
 
                     # 링크 안의 이미지를 우선 사용 — 앞쪽 이미지를 집으면 이전 기사 썸네일이 붙음
                     img_el = el.find("img")
-                    if img_el is None and mag["source"] != "gqkorea":
+                    if img_el is None and not mag.get("title_sel"):
                         img_el = el.find_previous("img") or el.find_next("img")
                     image_url = ""
                     if img_el:
@@ -115,6 +122,8 @@ def fetch_magazine(mag: dict) -> list[dict]:
                             image_url = ""
                         if image_url.startswith("//"):
                             image_url = "https:" + image_url
+                        elif image_url.startswith("/"):
+                            image_url = mag["base"] + image_url
 
                     items.append({"title": title, "url": href, "image_url": image_url})
 
