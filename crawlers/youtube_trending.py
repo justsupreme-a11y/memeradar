@@ -1,6 +1,7 @@
 import os
 import math
 import logging
+import re
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -221,6 +222,20 @@ def calc_hype_score(
     return round(score, 6)
 
 
+# 음악 영상(MV·가사·오디오 등)은 밈 피드에서 제외 — 2026-12 운영자 판단
+MUSIC_TITLE_PATTERN = re.compile(
+    r"official|m/v|\bmv\b|music video|lyric|뮤직비디오|가사|playlist|플레이리스트|audio|\bost\b",
+    re.IGNORECASE,
+)
+
+
+def is_music_video(item: dict) -> bool:
+    snippet = item.get("snippet", {}) or {}
+    if str(snippet.get("categoryId", "")) == "10":
+        return True
+    return bool(MUSIC_TITLE_PATTERN.search(snippet.get("title", "") or ""))
+
+
 def fetch_trending_by_category(service, region_code: str, category_id: str, max_results: int = TREND_MAX_RESULTS) -> list[dict]:
     resp = execute_request(
         service.videos().list(
@@ -357,6 +372,7 @@ def parse_video(
             "video_id": video_id,
             "channel": snippet.get("channelTitle", ""),
             "channel_name": channel_name or snippet.get("channelTitle", ""),
+            "category_id": snippet.get("categoryId", ""),
             "published_at": snippet.get("publishedAt", ""),
             "duration": duration,
             "duration_sec": duration_sec,
@@ -401,6 +417,8 @@ def collect_region_hype(service, region: dict) -> list[dict]:
         log.info(f"  → {len(videos)}건")
 
         for v in videos:
+            if is_music_video(v):
+                continue
             data = parse_video(
                 v,
                 region["platform"],
@@ -438,6 +456,8 @@ def collect_channel_hype(service) -> list[dict]:
         for v in videos:
             published_at = parse_dt((v.get("snippet", {}) or {}).get("publishedAt"))
             if not published_at or published_at < threshold:
+                continue
+            if is_music_video(v):
                 continue
 
             data = parse_video(

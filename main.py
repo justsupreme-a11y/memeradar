@@ -11,14 +11,12 @@ CRAWLERS = {
     "instiz":       ("인스티즈",      "crawlers.instiz",          "run"),
     "theqoo":       ("더쿠",          "crawlers.theqoo",           "run"),
     "pannate":      ("네이트판",      "crawlers.pannate",          "run"),
-    "humoruniv":    ("웃긴대학",      "crawlers.humoruniv",        "run"),
     # 국내 트렌드/미디어
     "goguma":       ("고구마팜",      "crawlers.gogumafarm",       "run"),
     "naver_dl":     ("네이버 데이터랩","crawlers.naver_datalab",    "run"),
     # 패션
     "fashion":      ("패션매거진",    "crawlers.fashion_mag",      "run"),
     # 해외
-    "kym":          ("KYM",           "crawlers.kym",              "run"),
     "giphy":        ("Giphy",         "crawlers.giphy_trending",   "run"),
     # 영상
     "yt":           ("YouTube",       "crawlers.youtube_trending", "run"),
@@ -26,6 +24,8 @@ CRAWLERS = {
     "gtrends":      ("구글 트렌드",   "crawlers.google_trends",    "run"),
 
     # ── 제거된 크롤러 ────────────────────────────────────
+    # "kym":       2026-12 운영자 판단으로 제외 — 피드 가독성 저하
+    # "humoruniv": 2026-12 운영자 판단으로 제외 — 피드 가독성 저하
     # "mlbpark":  매번 0건
     # "dispatch": 매번 0건 — JS 렌더링
     # "univ":     매번 0건 — 사이트 구조 변경
