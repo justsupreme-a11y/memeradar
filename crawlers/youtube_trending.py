@@ -243,6 +243,11 @@ def is_music_video(item: dict) -> bool:
     snippet = item.get("snippet", {}) or {}
     if str(snippet.get("categoryId", "")) == "10":
         return True
+    # 음원 배급사가 자동 생성한 "아티스트 - Topic" 채널 영상 (설명이 "Provided to YouTube by ..."로 시작)
+    if (snippet.get("channelTitle", "") or "").endswith("- Topic"):
+        return True
+    if (snippet.get("description", "") or "").lstrip().startswith("Provided to YouTube by"):
+        return True
     return bool(MUSIC_TITLE_PATTERN.search(snippet.get("title", "") or ""))
 
 
