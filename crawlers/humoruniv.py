@@ -106,6 +106,7 @@ def run():
             view_count=post["view_count"],
             like_count=post["like_count"],
             category=category,
+            dedupe_by_url=True,
         )
         if saved:
             total_new += 1

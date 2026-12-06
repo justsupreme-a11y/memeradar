@@ -473,6 +473,7 @@ def save_items(items: list[dict]) -> int:
             comment_count=item["comment_count"],
             category=item["category"],
             extra=item["extra"],
+            dedupe_by_url=True,
         )
         if saved:
             total_new += 1

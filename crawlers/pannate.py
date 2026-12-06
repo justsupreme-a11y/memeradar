@@ -122,6 +122,7 @@ def run():
                 like_count=post["like_count"],
                 category=category,
                 extra={"board": board["name"]},
+                dedupe_by_url=True,
             )
             if saved:
                 total_new += 1

@@ -37,6 +37,7 @@ def save_meme(
     related_links: list = [],
     extra: dict = {},
     skip_filter: bool = False,  # 큐레이션 소스는 필터 스킵
+    dedupe_by_url: bool = False,  # 소스+URL이 같으면 제목이 달라도 중복으로 간주 (게시글 URL이 고유한 소스 전용)
 ) -> bool:
     # 밈 필터 적용
     if not skip_filter:
@@ -54,6 +55,12 @@ def save_meme(
         existing = db.table("memes").select("id").eq("content_hash", content_hash).execute()
         if existing.data:
             return False
+        # 제목에 댓글수·조회수 등 변하는 값이 섞이거나 작성자가 제목을 고치면 해시가 달라져
+        # 같은 글이 중복 저장됨 → URL이 고유한 소스는 소스+URL로 한 번 더 확인
+        if dedupe_by_url and url:
+            same_url = db.table("memes").select("id").eq("url", url).eq("source", source).limit(1).execute()
+            if same_url.data:
+                return False
     except Exception:
         return False
 
@@ -80,20 +87,33 @@ def save_meme(
 
 
 def refresh_by_url(url: str, title: str, source: str, image_url: str) -> bool:
-    """같은 URL이 이미 있으면 제목·썸네일을 갱신하고 True. 없으면 False."""
+    """같은 URL이 이미 있으면 제목·썸네일을 갱신하고 True. 없으면 False.
+    값이 달라진 행만 갱신(매 수집마다 불필요한 UPDATE 방지)."""
     try:
         db = get_client()
-        rows = db.table("memes").select("id").eq("url", url).eq("source", source).execute().data
+        rows = (
+            db.table("memes")
+            .select("id,title,image_url,content_hash")
+            .eq("url", url).eq("source", source)
+            .execute().data
+        )
         if not rows:
             return False
+        new_hash = make_hash(title, source)
+        changed = 0
         for i, row in enumerate(rows):
-            data = {"title": title}
-            if image_url:
+            data = {}
+            if row.get("title") != title:
+                data["title"] = title
+            if image_url and row.get("image_url") != image_url:
                 data["image_url"] = image_url
-            if i == 0:
-                data["content_hash"] = make_hash(title, source)
-            db.table("memes").update(data).eq("id", row["id"]).execute()
-        log.info(f"갱신 {len(rows)}건: {title}")
+            if i == 0 and row.get("content_hash") != new_hash:
+                data["content_hash"] = new_hash
+            if data:
+                db.table("memes").update(data).eq("id", row["id"]).execute()
+                changed += 1
+        if changed:
+            log.info(f"갱신 {changed}/{len(rows)}건: {title}")
         return True
     except Exception as e:
         log.error(f"DB 갱신 실패: {e}")

@@ -149,6 +149,7 @@ def run():
                 source=mag["source"], platform=mag["platform"],
                 image_url=item["image_url"], category=category,
                 extra={"magazine": mag["name"]},
+                dedupe_by_url=True,
             )
             if saved:
                 total_new += 1
