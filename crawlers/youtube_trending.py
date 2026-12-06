@@ -229,6 +229,16 @@ MUSIC_TITLE_PATTERN = re.compile(
 )
 
 
+# 일반 인기 차트(trending_hype)에서는 유머·엔터·일상 카테고리만 수집 — 음악·영화·게임 등은 밈과 접점이 낮음.
+# 업로더가 카테고리를 잘못 지정한 음악 영상은 걸러지지 않을 수 있음.
+MEME_CATEGORY_IDS = {"22", "23", "24"}
+
+
+def is_off_topic_trending(item: dict) -> bool:
+    snippet = item.get("snippet", {}) or {}
+    return str(snippet.get("categoryId", "")) not in MEME_CATEGORY_IDS
+
+
 def is_music_video(item: dict) -> bool:
     snippet = item.get("snippet", {}) or {}
     if str(snippet.get("categoryId", "")) == "10":
@@ -417,7 +427,7 @@ def collect_region_hype(service, region: dict) -> list[dict]:
         log.info(f"  → {len(videos)}건")
 
         for v in videos:
-            if is_music_video(v):
+            if is_music_video(v) or is_off_topic_trending(v):
                 continue
             data = parse_video(
                 v,
