@@ -67,6 +67,14 @@ MEME_CHANNELS = [
     {"id": "UCLKuglhGlMmDteQKoniENIQ", "name": "14F 일사에프", "platform": "domestic", "category": "humor"},
 ]
 
+# 2026-12 — "all"(0) 카테고리 인급동에 섞이는 음악(10) 영상도 제외.
+# TREND_CATEGORIES에서 음악 카테고리를 빼도 전체 차트에는 MV·음원 영상이 남기 때문에
+# 영상 단위 categoryId로 한 번 더 거른다.
+EXCLUDED_VIDEO_CATEGORY_IDS = {"10"}  # 10=Music
+
+# 2026-12 — 조회수 10000 미만 유튜브 영상은 수집·저장하지 않음 (트렌딩·채널 공통)
+MIN_VIEW_COUNT = 10000
+
 TREND_MAX_RESULTS = 20
 CHANNEL_LOOKBACK_HOURS = 72
 MAX_SAVE_PER_REGION = 60
@@ -362,6 +370,7 @@ def parse_video(
             "duration_sec": duration_sec,
             "content_type": "shorts" if detect_shorts(item) else "video",
             "trend_category": trend_category,
+            "yt_category_id": snippet.get("categoryId", ""),
             "hype_score": hype_score,
             # 드로어에서 원문 이탈 없이 바로 읽을 수 있도록 설명 일부 저장
             "description": (snippet.get("description") or "").strip()[:200],
@@ -401,6 +410,8 @@ def collect_region_hype(service, region: dict) -> list[dict]:
         log.info(f"  → {len(videos)}건")
 
         for v in videos:
+            if (v.get("snippet", {}) or {}).get("categoryId") in EXCLUDED_VIDEO_CATEGORY_IDS:
+                continue
             data = parse_video(
                 v,
                 region["platform"],
@@ -460,8 +471,12 @@ def collect_channel_hype(service) -> list[dict]:
 
 def save_items(items: list[dict]) -> int:
     total_new = 0
+    skipped_views = 0
 
     for item in items:
+        if item["view_count"] < MIN_VIEW_COUNT:
+            skipped_views += 1
+            continue
         saved = save_meme(
             title=item["title"],
             url=item["url"],
@@ -478,6 +493,8 @@ def save_items(items: list[dict]) -> int:
         if saved:
             total_new += 1
 
+    if skipped_views:
+        log.info(f"  → 조회수 {MIN_VIEW_COUNT} 미만 {skipped_views}건 제외")
     return total_new
 
 

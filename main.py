@@ -17,9 +17,6 @@ CRAWLERS = {
     "naver_dl":     ("네이버 데이터랩","crawlers.naver_datalab",    "run"),
     # 패션
     "fashion":      ("패션매거진",    "crawlers.fashion_mag",      "run"),
-    # 해외
-    "kym":          ("KYM",           "crawlers.kym",              "run"),
-    "giphy":        ("Giphy",         "crawlers.giphy_trending",   "run"),
     # 영상
     "yt":           ("YouTube",       "crawlers.youtube_trending", "run"),
     # 트렌드 데이터
@@ -43,6 +40,8 @@ CRAWLERS = {
     # "naver":    2026-09 확인 — sort=date 키워드 검색이라 관련성 필터 없음,
     #             카페/블로그 검색 API 특성상 썸네일도 없어 밈 콘텐츠와 성격 불일치.
     #             수집물 대부분이 실제 밈이 아닌 정보성 블로그 글로 품질 미달 → 비활성
+    # "kym":      2026-12 제거 — 피드 가독성 저하·국내 밈과 관련성 낮음
+    # "giphy":    2026-12 제거 — 수집 대상에서 제외 (GIPHY_API_KEY 불필요)
 }
 
 def run_crawlers(targets):

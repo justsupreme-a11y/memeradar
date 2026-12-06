@@ -25,7 +25,8 @@ HEADERS = {
 BASE_URL  = "https://web.humoruniv.com/board/humor/"
 LIST_URL  = BASE_URL + "list.html?table=pds"
 
-MIN_LIKE_COUNT = 5  # 최소 품질 기준 — 추천수 낮은 잡글 제외
+MIN_LIKE_COUNT = 5     # 최소 품질 기준 — 추천수 낮은 잡글 제외
+MIN_VIEW_COUNT = 5000  # 2026-12 — 조회수 5000 미만 게시물은 수집·저장하지 않음
 
 
 def fetch_list() -> list[dict]:
@@ -94,7 +95,11 @@ def run():
     posts = fetch_list()
     log.info(f"  → {len(posts)}건 발견")
 
+    skipped_views = 0
     for post in posts:
+        if post["view_count"] < MIN_VIEW_COUNT:
+            skipped_views += 1
+            continue
         if post["like_count"] < MIN_LIKE_COUNT:
             continue
 
@@ -113,6 +118,7 @@ def run():
 
     time.sleep(random.uniform(1.0, 2.0))
 
+    log.info(f"  → 조회수 {MIN_VIEW_COUNT} 미만 {skipped_views}건 제외")
     log.info(f"웃긴대학 완료 — 신규 {total_new}건")
     return total_new
 
