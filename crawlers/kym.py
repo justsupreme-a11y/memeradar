@@ -104,6 +104,7 @@ def run():
                 image_url=item["image_url"],
                 category=category,
                 extra={"page": page["label"]},
+                dedupe_by_url=True,
             )
             if saved:
                 total_new += 1

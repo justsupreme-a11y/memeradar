@@ -95,6 +95,7 @@ def run():
             source="gogumafarm", platform="domestic",
             image_url=item["image_url"], category=category,
             extra={"section": "통합"},
+            dedupe_by_url=True,
         )
         if saved:
             total_new += 1

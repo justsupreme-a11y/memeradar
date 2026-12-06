@@ -1,17 +1,18 @@
 """
 인스티즈 크롤러 v3
 - instiz.net/hot.htm — HOT 인기글
-- 중복 방지: URL 기반 해시
+- 제목은 h3.search_title / span.post_title만 사용(게시판명·댓글수·조회수 분리), 중복 방지: 소스+URL 기준
 - 공지/이벤트 제외
 - 조회수 필터링
 """
 
+import re
 import time
 import random
 import logging
 import requests
 from bs4 import BeautifulSoup
-from utils.db import save_meme
+from utils.db import save_meme, refresh_by_url
 from utils.category import classify_category
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [instiz] %(message)s")
@@ -51,6 +52,24 @@ def normalize_url(href: str) -> str:
     return (BASE_URL + href).split("?")[0]
 
 
+def _num(text: str, label: str) -> int:
+    """'조회 22119' / '좋아요 6' 형태에서 숫자 추출. 없으면 0."""
+    m = re.search(rf"{label}\s*([\d,]+)", text or "")
+    return int(m.group(1).replace(",", "")) if m else 0
+
+
+def _thumb(a) -> str:
+    """lazy 이미지: src는 blank.gif 플레이스홀더, 실제 주소는 data-original."""
+    img = a.select_one(".thumb img")
+    if img is None:
+        return ""
+    for attr in ("data-original", "src"):
+        v = (img.get(attr) or "").strip()
+        if v and "blank.gif" not in v and not v.startswith("data:"):
+            return v
+    return ""
+
+
 def fetch_board(url: str, name: str) -> list[dict]:
     try:
         resp = requests.get(url, headers=HEADERS, timeout=15)
@@ -60,13 +79,18 @@ def fetch_board(url: str, name: str) -> list[dict]:
         posts = []
         seen  = set()
 
-        # 인스티즈 HOT 페이지 셀렉터
+        # 인스티즈 HOT 페이지: 게시글 카드는 <a href=".../pt/N"> 안에
+        #   .minitext2(게시판) / h3.search_title(제목) / .cmt2(댓글수) / .search_content(시각·조회·좋아요)
+        # 로 분리되어 있음. a.text 전체를 제목으로 쓰면 게시판명·댓글수·조회수가 섞이고,
+        # 숫자가 바뀔 때마다 content_hash가 달라져 같은 글이 중복 저장됨 → h3 제목만 사용.
         for a in soup.select("a[href*='/pt/']"):
-            title = a.text.strip()
             href  = a.get("href", "")
-
-            if not title or not href:
+            # 카드형(h3.search_title)과 순위 리스트형(span.post_title) 두 레이아웃이 섞여 있음
+            title_el = a.select_one("h3.search_title") or a.select_one("span.post_title")
+            if not href or title_el is None:
                 continue
+
+            title = title_el.get_text(" ", strip=True)
             if len(title) < 3:
                 continue
             if is_skip(title):
@@ -79,24 +103,26 @@ def fetch_board(url: str, name: str) -> list[dict]:
 
             url_full = BASE_URL + href if href.startswith("/") else href
 
-            # 부모 행에서 조회수 찾기
-            parent   = a.find_parent("tr") or a.find_parent("li")
-            view_count = 0
-            if parent:
-                view_el = parent.select_one(".listview, .view_count, .count")
-                if view_el:
-                    try:
-                        view_count = int(view_el.text.strip().replace(",", ""))
-                    except Exception:
-                        pass
+            # 조회·좋아요는 .minitext3에만 있음(.minitext2 미리보기 문구와 섞이지 않게 분리). 리스트형은 값 없음 → 0
+            meta_text  = " ".join(e.get_text(strip=True) for e in a.select(".minitext3"))
+            view_count = _num(meta_text, "조회")
+            like_count = _num(meta_text, "좋아요")
+
+            cmt_el        = a.select_one(".cmt2") or a.select_one(".cmt")
+            comment_count = int(cmt_el.get_text(strip=True)) if cmt_el and cmt_el.get_text(strip=True).isdigit() else 0
+            section_el    = a.select_one(".minitext2") or a.select_one(".minitext")
 
             if view_count > 0 and view_count < MIN_VIEWS:
                 continue
 
             posts.append({
-                "title":      title,
-                "url":        url_full,
-                "view_count": view_count,
+                "title":         title,
+                "url":           url_full,
+                "view_count":    view_count,
+                "like_count":    like_count,
+                "comment_count": comment_count,
+                "section":       section_el.get_text(strip=True) if section_el else "",
+                "image_url":     _thumb(a),
             })
 
         return posts
@@ -125,15 +151,23 @@ def run():
         log.info(f"  → {len(unique)}건 (중복 제거 후)")
 
         for post in unique:
+            # 이미 저장된 글이면(옛 형식의 지저분한 제목 포함) 제목·썸네일만 갱신하고 신규 저장은 건너뜀
+            if refresh_by_url(post["url"], post["title"], "instiz", post["image_url"]):
+                continue
+
             category = classify_category(post["title"])
             saved = save_meme(
                 title=post["title"],
                 url=post["url"],
                 source="instiz",
                 platform="domestic",
+                image_url=post["image_url"],
                 view_count=post["view_count"],
+                like_count=post["like_count"],
+                comment_count=post["comment_count"],
                 category=category,
-                extra={"board": board["name"]},
+                extra={"board": board["name"], "section": post["section"]},
+                dedupe_by_url=True,
             )
             if saved:
                 total_new += 1

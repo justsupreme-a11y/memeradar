@@ -152,6 +152,7 @@ def run():
                 comment_count=post["comment_count"],
                 category=category,
                 extra={"board": board["name"]},
+                dedupe_by_url=True,
             )
             if saved:
                 total_new += 1
