@@ -17,6 +17,7 @@ CRAWLERS = {
     "naver_dl":     ("네이버 데이터랩","crawlers.naver_datalab",    "run"),
     # 패션
     "fashion":      ("패션매거진",    "crawlers.fashion_mag",      "run"),
+    "jp_fashion":   ("일본 매거진",   "crawlers.japan_fashion",    "run"),   # POPEYE·BRUTUS·WWDJAPAN RSS(제목·링크·날짜만)
     # 영상
     "yt":           ("YouTube",       "crawlers.youtube_trending", "run"),
     # 트렌드 데이터
@@ -42,6 +43,13 @@ CRAWLERS = {
     #             수집물 대부분이 실제 밈이 아닌 정보성 블로그 글로 품질 미달 → 비활성
     # "kym":      2026-12 제거 — 피드 가독성 저하·국내 밈과 관련성 낮음
     # "giphy":    2026-12 제거 — 수집 대상에서 제외 (GIPHY_API_KEY 불필요)
+
+    # ── 일본 매거진 검토 후 미도입 (2026-12-08 확인) ──────────
+    # FASHIONSNAP:  이용약관 3조(5) 로봇·데이터 수집 도구 사용 금지, 5조(1) 큐레이션·링크집은 사전 허락 필요
+    # HYPEBEAST JP: 이용약관 8조 robots·spiders 자동 접근 금지, 10조 콘텐츠 aggregating 금지
+    # MEN'S NON-NO: 이용약관 8조(1) 개인 이용 외 목적의 서비스 이용·복제·공중송신 금지
+    # Fashion Press: robots.txt 확인 불가(조회 차단) → 판단 보류
+    # GINZA·Houyhnhnm: 공개 RSS 확인 불가(HTML 스크래핑 필요) → 미도입
 }
 
 def run_crawlers(targets):
