@@ -31,4 +31,5 @@ jobs:
           YOUTUBE_API_KEY:     ${{ secrets.YOUTUBE_API_KEY }}
           NAVER_CLIENT_ID:     ${{ secrets.NAVER_CLIENT_ID }}
           NAVER_CLIENT_SECRET: ${{ secrets.NAVER_CLIENT_SECRET }}
+          ANTHROPIC_API_KEY:   ${{ secrets.ANTHROPIC_API_KEY }}   # 일본 매거진 제목 번역(없으면 원문 유지)
         run: python main.py

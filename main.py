@@ -17,7 +17,7 @@ CRAWLERS = {
     "naver_dl":     ("네이버 데이터랩","crawlers.naver_datalab",    "run"),
     # 패션
     "fashion":      ("패션매거진",    "crawlers.fashion_mag",      "run"),
-    "jp_fashion":   ("일본 매거진",   "crawlers.japan_fashion",    "run"),   # POPEYE·BRUTUS·WWDJAPAN RSS(제목·링크·날짜만)
+    "jp_fashion":   ("일본 매거진",   "crawlers.japan_fashion",    "run"),   # POPEYE·BRUTUS·WWDJAPAN RSS — 제목 한국어 번역 + 대표 이미지 핫링크
     # 영상
     "yt":           ("YouTube",       "crawlers.youtube_trending", "run"),
     # 트렌드 데이터
